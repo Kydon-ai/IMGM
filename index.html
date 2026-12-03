@@ -1,160 +1,2786 @@
 <!DOCTYPE html>
 <html>
-
 <head>
-	<meta charset="UTF-8" />
-	<!-- 下面这个设置居然会影响grid布局 -->
-	<!-- <meta
-			http-equiv="Content-Security-Policy"
-			content="default-src 'self'; script-src 'self'"
-		/>
-		<meta
-			http-equiv="X-Content-Security-Policy"
-			content="default-src 'self'; script-src 'self'"
-		/> -->
-	<title>图片读取工具</title>
-	<!-- <script src="renderer.js"></script> -->
-	<script src="dom.js"></script>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="./public/img/IMGM.png" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.qidong.tech:5173; style-src 'self' 'unsafe-inline'; img-src 'self' data: file: https:; connect-src 'self' https:; font-src 'self' data:;" />
+    <title>图片检索工具</title>
+    <style>
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
 
-	<style>
-		.grid-img {
-			display: grid;
-			grid-template-columns: auto auto auto auto;
-			/* 使用repeat函数创建4列，每列等宽 */
-			gap: 10px;
-			/* 设置网格项之间的间距 */
-			padding: 10px;
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+        }
+
+        /* 工具栏样式 */
+        .toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            background-color: #f5f5f5;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .toolbar-left, .toolbar-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .toolbar-btn {
+            display: flex;
+            align-items: center;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            background-color: white;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 14px;
+        }
+
+        .toolbar-btn:hover {
+            background-color: #f0f0f0;
+            border-color: #ccc;
+        }
+
+        .toolbar-btn.primary {
+            background-color: #4285f4;
+            color: white;
+            border-color: #4285f4;
+        }
+
+        .toolbar-btn.primary:hover {
+            background-color: #3367d6;
+        }
+
+        .icon {
+            margin-right: 6px;
+            font-size: 15px;
+        }
+
+        .path-controls {
+            display: flex;
+            align-items: center;
+            background-color: white;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+        }
+
+        .path-controls button:first-child {
+            border-top-right-radius: 0;
+            border-bottom-right-radius: 0;
+            border-right: none;
+        }
+
+        .path-controls button:last-child {
+            border-top-left-radius: 0;
+            border-bottom-left-radius: 0;
+            padding: 8px;
+        }
+
+        .action-buttons {
+            display: flex;
+            align-items: center;
+        }
+
+        .search-box {
+            display: flex;
+            align-items: center;
+        }
+
+        #search-input,#rir-search-input,#rir-parse-input {
+            padding: 10px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px 0 0 6px;
+            width: 200px;
+            font-size: 14px;
+            outline: none;
+        }
+
+        .search-btn {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-left: none;
+            border-radius: 0 6px 6px 0;
+            background-color: #f8f8f8;
+            cursor: pointer;
+        }
+
+        .search-btn:hover {
+            background-color: #eee;
+        }
+
+        #file-path {
+        }
+        .url-style {
+            font-weight: bold;
+            color: #4285f4;
+            margin-left: 5px;
 		}
 
-		.img-item {
-			position: relative;
-			display: inline-block;
-			/* 或者其他布局方式 */
-			border: 1px solid rgba(0, 0, 0, 0.8);
-			padding: 20px;
-			width: auto;
-			/* 让div根据内容自动调整宽度，但img会覆盖这个设置 */
-			height: 180px;
-			/* 同样，让div高度自动，但img的高度会被object-fit控制 */
-		}
+        .local-path-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            min-height: 28px;
+        }
 
-		.img-item img {
-			width: 100%;
-			height: 100%;
-			object-fit: cover;
-			/* 使用cover确保图片覆盖整个容器，同时保持比例 */
-		}
+        .local-path-row > p {
+            min-width: 0;
+            margin: 8px 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
 
-		.page-turn {
-			display: flex;
-			float: right;
-			height: 20px;
-		}
+        .search-history-controls {
+            display: flex;
+            flex: 0 0 auto;
+            align-items: center;
+            gap: 5px;
+        }
 
+        .search-history-button {
+            display: grid;
+            place-items: center;
+            width: 29px;
+            height: 27px;
+            padding: 0;
+            border: 1px solid #dce5f3;
+            border-radius: 7px;
+            color: #5b7cfa;
+            background: #fff;
+            cursor: pointer;
+            font-size: 18px;
+            line-height: 1;
+        }
 
-		.copy-btn {
-			position: absolute;
-			top: 1px;
-			/* 根据需要调整 */
-			right: 1px;
-			/* 根据需要调整 */
-			padding: 5px 10px;
-			cursor: pointer;
-		}
+        .search-history-button:hover:not(:disabled) {
+            border-color: #aebef8;
+            background: #eef3ff;
+        }
 
-		.rename-btn {
-			position: absolute;
-			top: 1px;
-			left: 1px;
-			padding: 5px 10px;
-			cursor: pointer;
-		}
-	</style>
+        .search-history-button:disabled {
+            color: #b9c3d2;
+            background: #f5f7fa;
+            cursor: not-allowed;
+        }
+
+        /* 图片展示区域 - 修复高度问题 */
+        .image-container {
+            padding: 0 15px;
+            margin-bottom: 20px;
+        }
+
+        .grid-img {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr); /* 确保4列 */
+            grid-auto-rows: 1fr; /* 所有行等高 */
+            gap: 15px;
+            /* padding: 10px 0; */
+        }
+
+        .img-item {
+            position: relative;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+            aspect-ratio: 1/1; /* 保持正方形 */
+            background-color: #f8f8f8;
+            display: flex; /* 新增 */
+            flex-direction: column; /* 新增 */
+			border: 1px solid #ddd; /* 新增 - 边框 */
+        }
+
+        .img-item[hidden] {
+            display: none !important;
+        }
+
+        .img-item:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .img-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            flex-grow: 1; /* 新增 - 确保图片填充空间 */
+        }
+
+        /* 操作按钮 */
+        .copy-btn {
+            position: absolute;
+            padding: 4px 8px;
+            border: none;
+            border-radius: 4px;
+            background-color: rgba(255,255,255,0.9);
+            color: #333;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            opacity: 0;
+        }
+
+        .copy-btn {
+            top: 8px;
+            right: 8px;
+        }
+
+        .img-item:hover .copy-btn {
+            opacity: 1;
+        }
+
+        .copy-btn:hover {
+            background-color: white;
+            transform: scale(1.05);
+        }
+
+        /* 分页控件 */
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-top: 20px;
+            gap: 10px;
+        }
+
+        .pagination button {
+            padding: 6px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background-color: white;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .pagination button:hover {
+            background-color: #f0f0f0;
+            border-color: #ccc;
+        }
+
+        .pagination-info {
+            font-size: 14px;
+            color: #555;
+        }
+
+        body {
+            margin: 0;
+            min-width: 1220px;
+            min-height: 0;
+            font-family: "Microsoft YaHei", system-ui, sans-serif;
+            color: #1f2937;
+            background: #eef3f8;
+        }
+
+        button,
+        input,
+        textarea {
+            font-family: inherit;
+        }
+
+        .app-shell {
+            display: flex;
+            width: 100%;
+            height: 100%;
+            min-height: 0;
+            box-sizing: border-box;
+            gap: 14px;
+            padding: 10px;
+            overflow: hidden;
+        }
+
+        /* imgm 风格的窄侧栏：保持固定宽度，让主工作区拥有更多空间。 */
+        .imgm-sidebar {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            flex: 0 0 72px;
+            flex-direction: column;
+            align-items: center;
+            height: 100%;
+            min-height: 0;
+            box-sizing: border-box;
+            padding: 15px 9px 12px;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            border-radius: 17px;
+            background: linear-gradient(180deg, #176bd1 0%, #2451b8 55%, #332f93 100%);
+            box-shadow: 0 12px 30px rgba(29, 73, 146, 0.22);
+            color: #fff;
+        }
+
+        .imgm-profile {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 7px;
+            width: 100%;
+        }
+
+        .imgm-avatar {
+            display: grid;
+            place-items: center;
+            width: 42px;
+            height: 42px;
+            padding: 3px;
+            border: 2px solid rgba(255, 255, 255, 0.88);
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.95);
+            box-shadow: 0 5px 14px rgba(10, 44, 115, 0.24);
+        }
+
+        .imgm-avatar img {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+
+        .imgm-profile-name {
+            max-width: 58px;
+            overflow: hidden;
+            color: rgba(255, 255, 255, 0.92);
+            font-size: 11px;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .imgm-nav {
+            display: flex;
+            flex: 1;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            width: 100%;
+            /* margin-top: 22px; */
+        }
+
+        .imgm-nav-item,
+        .imgm-settings-button {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 54px;
+            min-height: 58px;
+            padding: 6px 3px;
+            border: 0;
+            border-radius: 13px;
+            color: rgba(255, 255, 255, 0.76);
+            background: transparent;
+            cursor: pointer;
+            transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
+        }
+
+        .imgm-nav-item:hover,
+        .imgm-settings-button:hover {
+            color: #fff;
+            background: rgba(255, 255, 255, 0.14);
+            transform: translateY(-1px);
+        }
+
+        .imgm-nav-item.active {
+            color: #fff;
+            background: rgba(255, 255, 255, 0.19);
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 6px 14px rgba(12, 43, 111, 0.16);
+        }
+
+        .imgm-nav-icon {
+            display: grid;
+            place-items: center;
+            width: 31px;
+            height: 31px;
+            margin-bottom: 4px;
+            border-radius: 10px;
+            color: #fff;
+            background: rgba(255, 255, 255, 0.14);
+            font-size: 18px;
+            line-height: 1;
+        }
+
+        .imgm-nav-label {
+            font-size: 11px;
+            line-height: 1;
+            white-space: nowrap;
+        }
+
+        .imgm-sidebar-divider {
+            width: 42px;
+            height: 1px;
+            margin: 8px 0 10px;
+            background: rgba(255, 255, 255, 0.18);
+        }
+
+        .imgm-settings-button {
+            min-height: 54px;
+        }
+
+        .settings-popover {
+            position: absolute;
+            bottom: 12px;
+            left: 84px;
+            width: 238px;
+            padding: 14px;
+            border: 1px solid #dce5f5;
+            border-radius: 13px;
+            color: #25324a;
+            background: rgba(255, 255, 255, 0.98);
+            box-shadow: 0 14px 35px rgba(28, 47, 85, 0.2);
+        }
+
+        .settings-popover[hidden] {
+            display: none;
+        }
+
+        .settings-popover-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+        .settings-close {
+            width: 25px;
+            height: 25px;
+            border: 0;
+            border-radius: 7px;
+            color: #63708b;
+            background: #f0f4fa;
+            cursor: pointer;
+        }
+
+        .settings-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 9px 0;
+            border-top: 1px solid #edf1f7;
+            font-size: 12px;
+        }
+
+        .settings-row strong {
+            max-width: 145px;
+            overflow: hidden;
+            color: #4b6dcc;
+            font-weight: 500;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .settings-toggle-copy {
+            display: flex;
+            min-width: 0;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .settings-toggle-title {
+            color: #25324a;
+            font-weight: 600;
+        }
+
+        .settings-toggle-description {
+            color: #8590a6;
+            font-size: 10px;
+        }
+
+        .settings-switch {
+            position: relative;
+            display: inline-flex;
+            flex: 0 0 auto;
+            width: 38px;
+            height: 22px;
+            cursor: pointer;
+        }
+
+        .settings-switch input {
+            width: 1px;
+            height: 1px;
+            opacity: 0;
+        }
+
+        .settings-switch-track {
+            position: absolute;
+            inset: 0;
+            border-radius: 999px;
+            background: #cbd4e4;
+            transition: background 0.2s ease;
+        }
+
+        .settings-switch-track::after {
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #fff;
+            box-shadow: 0 1px 3px rgba(31, 47, 78, 0.25);
+            content: "";
+            transition: transform 0.2s ease;
+        }
+
+        .settings-switch input:checked + .settings-switch-track {
+            background: #4b6dcc;
+        }
+
+        .settings-switch input:checked + .settings-switch-track::after {
+            transform: translateX(16px);
+        }
+
+        .settings-switch input:focus-visible + .settings-switch-track {
+            outline: 2px solid #91aaf2;
+            outline-offset: 2px;
+        }
+
+        .settings-note {
+            margin: 10px 0 0;
+            color: #8590a6;
+            font-size: 11px;
+            line-height: 1.5;
+        }
+
+        .app-layout {
+            flex: 1;
+            display: grid;
+            grid-template-columns: minmax(750px, 1fr) 350px;
+            grid-template-rows: minmax(0, 1fr);
+            gap: 14px;
+            align-items: stretch;
+            height: 100%;
+            min-width: 0;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .browser-section {
+            scroll-margin-top: 18px;
+        }
+
+        .browser-section[data-page-section] {
+            display: none;
+        }
+
+        .browser-section[data-page-section].active {
+            display: block;
+        }
+
+        .app-shell.rir-mode .ai-panel {
+            display: none;
+        }
+
+        .app-shell.rir-mode .app-layout {
+            grid-template-columns: minmax(750px, 1fr);
+        }
+
+        /* RIR 没有右侧 AI 面板，使用更紧凑的两行网格，避免主区域纵向溢出。 */
+        .app-shell.rir-mode .grid-img {
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 14px;
+        }
+
+        .app-shell.rir-mode .img-item {
+            aspect-ratio: 1 / 0.78;
+        }
+
+        /* 让图片区域占用工具栏和分页器之外的剩余高度。 */
+        .image-browser {
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+            overflow-y: auto;
+        }
+
+        .browser-section[data-page-section].active {
+            display: block;
+            flex: 0 0 auto;
+        }
+
+        .image-container {
+            display: flex;
+            flex: 1 1 auto;
+            flex-direction: column;
+            min-height: 0;
+        }
+
+        .grid-img {
+            flex: 1 1 auto;
+            min-height: 0;
+        }
+
+        .pagination {
+            flex: 0 0 auto;
+        }
+
+        /* RIR 一页保持两行，卡片高度由容器剩余空间决定。 */
+        .app-shell.rir-mode .image-browser {
+            overflow-y: hidden;
+        }
+
+        .app-shell.rir-mode .image-container {
+            min-height: 0;
+            margin-bottom: 0;
+            overflow: hidden;
+        }
+
+        .app-shell.rir-mode .grid-img {
+            grid-template-rows: repeat(2, minmax(0, 1fr));
+        }
+
+        .app-shell.rir-mode .img-item {
+            min-height: 0;
+            height: 100%;
+            aspect-ratio: auto;
+        }
+
+        .image-browser {
+            min-width: 750px;
+            min-height: 0;
+            overflow-x: hidden;
+            overflow-y: auto;
+        }
+
+        .ai-panel {
+            position: sticky;
+            top: 10px;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            min-height: 0;
+            overflow: hidden;
+            border: 1px solid #dde3ec;
+            border-radius: 12px;
+            background: #fff;
+            box-shadow: 0 8px 30px rgba(36, 55, 88, 0.12);
+        }
+
+        .ai-panel-header {
+            padding: 14px 16px 12px;
+            color: #fff;
+            background: linear-gradient(135deg, #245eea, #7048e8);
+        }
+
+        .ai-panel-header h2 {
+            margin: 0 0 4px;
+            font-size: 18px;
+        }
+
+        .ai-status {
+            min-height: 18px;
+            margin: 0;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.84);
+        }
+
+        .ai-messages {
+            flex: 1;
+            min-height: 140px;
+            overflow-y: auto;
+            padding: 14px;
+            background: #f7f8fc;
+        }
+
+        .ai-message {
+            width: fit-content;
+            max-width: 88%;
+            margin-bottom: 10px;
+            padding: 9px 11px;
+            border-radius: 11px;
+            font-size: 13px;
+            line-height: 1.55;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .ai-message.assistant {
+            border: 1px solid #e2e6ee;
+            border-bottom-left-radius: 3px;
+            background: #fff;
+        }
+
+        .ai-message.user {
+            margin-left: auto;
+            border-bottom-right-radius: 3px;
+            color: #fff;
+            background: #3569df;
+        }
+
+        .ai-suggestions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            padding: 0 14px 10px;
+            background: #f7f8fc;
+        }
+
+        .ai-suggestion {
+            padding: 5px 8px;
+            border: 1px solid #ccd7f7;
+            border-radius: 999px;
+            color: #3159b8;
+            background: #eef3ff;
+            cursor: pointer;
+            font-size: 11px;
+        }
+
+        .ai-results-section {
+            max-height: 245px;
+            overflow-y: auto;
+            padding: 10px 12px;
+            border-top: 1px solid #e8ebf1;
+        }
+
+        .ai-results-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 12px;
+            color: #687187;
+        }
+
+        .ai-results {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+        }
+
+        .ai-result-card {
+            min-width: 0;
+            padding: 0;
+            overflow: hidden;
+            border: 1px solid #e0e5ee;
+            border-radius: 7px;
+            background: #fff;
+            cursor: pointer;
+        }
+
+        .ai-result-card img {
+            display: block;
+            width: 100%;
+            aspect-ratio: 1;
+            object-fit: cover;
+        }
+
+        .ai-result-card span {
+            display: block;
+            padding: 4px;
+            overflow: hidden;
+            font-size: 9px;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .ai-show-gallery {
+            padding: 3px 7px;
+            border: 1px solid #c7d4f9;
+            border-radius: 5px;
+            color: #3159b8;
+            background: #f2f5ff;
+            cursor: pointer;
+            font-size: 11px;
+        }
+
+        .ai-composer {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 8px;
+            padding: 12px;
+            border-top: 1px solid #e8ebf1;
+        }
+
+        .ai-composer textarea {
+            min-height: 44px;
+            max-height: 110px;
+            padding: 8px 9px;
+            resize: vertical;
+            border: 1px solid #ccd2dd;
+            border-radius: 7px;
+            font: inherit;
+            font-size: 13px;
+            outline: none;
+        }
+
+        .ai-composer textarea:focus {
+            border-color: #4773df;
+            box-shadow: 0 0 0 2px rgba(71, 115, 223, 0.13);
+        }
+
+        .ai-send {
+            align-self: end;
+            height: 38px;
+            padding: 0 13px;
+            border: none;
+            border-radius: 7px;
+            color: #fff;
+            background: #3569df;
+            cursor: pointer;
+        }
+
+        .ai-send:disabled {
+            opacity: 0.55;
+            cursor: wait;
+        }
+
+        /* 视觉主题：柔和蓝色、轻灰蓝背景和更清晰的层级。 */
+        :root {
+            --imgm-blue: #5b7cfa;
+            --imgm-blue-dark: #4664d8;
+            --imgm-blue-soft: #eef2ff;
+            --imgm-bg: #f5f7fa;
+            --imgm-border: #e1e7f0;
+            --imgm-text: #25324a;
+            --imgm-muted: #78869f;
+        }
+
+        body {
+            color: var(--imgm-text);
+            background: var(--imgm-bg);
+        }
+
+        .app-shell {
+            gap: 16px;
+            padding: 0;
+        }
+
+        .imgm-sidebar {
+            flex-basis: 78px;
+            padding: 17px 10px 13px;
+            border-color: rgba(255, 255, 255, 0.45);
+            border-radius: 18px;
+            background: linear-gradient(180deg, #5b7cfa 0%, #536cd8 58%, #4c5bbd 100%);
+            box-shadow: 0 10px 28px rgba(70, 94, 180, 0.2);
+        }
+
+        .imgm-nav {
+            gap: 10px;
+            margin-top: 8px;
+        }
+
+        .imgm-nav-item,
+        .imgm-settings-button {
+            width: 58px;
+            min-height: 61px;
+            border-radius: 14px;
+            transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .imgm-nav-item:hover,
+        .imgm-settings-button:hover {
+            background: rgba(238, 242, 255, 0.2);
+            box-shadow: 0 5px 14px rgba(38, 59, 143, 0.12);
+        }
+
+        .imgm-nav-item.active {
+            color: #3855c5;
+            background: #eaf0ff;
+            box-shadow: 0 7px 16px rgba(32, 53, 137, 0.18);
+        }
+
+        .imgm-nav-item.active .imgm-nav-icon {
+            color: var(--imgm-blue-dark);
+            background: #d7e1ff;
+        }
+
+        .imgm-nav-icon {
+            background: rgba(255, 255, 255, 0.17);
+        }
+
+        .toolbar {
+            gap: 16px;
+            padding: 11px 13px;
+            border: 1px solid var(--imgm-border);
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.86);
+            box-shadow: 0 2px 8px rgba(39, 58, 93, 0.06);
+        }
+
+        .toolbar-left,
+        .toolbar-right {
+            gap: 9px;
+        }
+
+        .toolbar-btn {
+            min-height: 36px;
+            padding: 8px 12px;
+            border-color: #dce3ef;
+            border-radius: 9px;
+            color: #47556e;
+            background: #fff;
+            font-size: 13px;
+            font-weight: 600;
+            transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+        }
+
+        .toolbar-btn:hover {
+            border-color: #c8d3e8;
+            color: var(--imgm-blue-dark);
+            background: #f8faff;
+            box-shadow: 0 3px 8px rgba(45, 73, 142, 0.08);
+            transform: translateY(-1px);
+        }
+
+        .toolbar-btn.primary {
+            border-color: var(--imgm-blue);
+            color: #fff;
+            background: var(--imgm-blue);
+            box-shadow: 0 5px 12px rgba(91, 124, 250, 0.22);
+        }
+
+        .toolbar-btn.primary:hover {
+            border-color: var(--imgm-blue-dark);
+            color: #fff;
+            background: var(--imgm-blue-dark);
+            box-shadow: 0 6px 14px rgba(70, 100, 216, 0.26);
+        }
+
+        .toolbar-btn.ghost {
+            border-color: transparent;
+            color: #667695;
+            background: transparent;
+            box-shadow: none;
+        }
+
+        .toolbar-btn.ghost:hover {
+            border-color: #dce5fa;
+            color: var(--imgm-blue-dark);
+            background: var(--imgm-blue-soft);
+            box-shadow: none;
+        }
+
+        .path-controls {
+            border-color: var(--imgm-border);
+            border-radius: 9px;
+            background: #fff;
+        }
+
+        .path-controls .toolbar-btn {
+            border-color: transparent;
+        }
+
+        #search-input,
+        #rir-search-input,
+        #rir-parse-input {
+            order: 2;
+            width: 210px;
+            height: 36px;
+            padding: 8px 12px 8px 4px;
+            border: 0;
+            border-radius: 0 9px 9px 0;
+            color: var(--imgm-text);
+            background: transparent;
+            font-size: 13px;
+        }
+
+        #search-input::placeholder,
+        #rir-search-input::placeholder,
+        #rir-parse-input::placeholder {
+            color: #9aa6ba;
+        }
+
+        #search-input:focus,
+        #rir-search-input:focus,
+        #rir-parse-input:focus {
+            box-shadow: none;
+        }
+
+        .search-box {
+            min-height: 36px;
+            padding: 0 4px 0 9px;
+            border: 1px solid #dfe5ef;
+            border-radius: 9px;
+            background: #fff;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .search-box:focus-within {
+            border-color: #aebef8;
+            box-shadow: 0 0 0 3px rgba(91, 124, 250, 0.12);
+        }
+
+        .search-btn {
+            order: 1;
+            width: 26px;
+            height: 30px;
+            padding: 0;
+            border: 0;
+            border-radius: 7px;
+            color: #60708e;
+            background: transparent;
+            cursor: pointer;
+        }
+
+        .search-btn:hover {
+            color: var(--imgm-blue-dark);
+            background: var(--imgm-blue-soft);
+        }
+
+        .url-style {
+            color: var(--imgm-blue-dark);
+        }
+
+        .image-container {
+            padding: 0 4px;
+            margin-bottom: 20px;
+        }
+
+        .grid-img {
+            gap: 18px;
+            padding: 2px;
+        }
+
+        .img-item {
+            border: 1px solid #e3e8f1;
+            border-radius: 12px;
+            background: #fff;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+            transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+        }
+
+        .img-item:hover {
+            border-color: #ccd7f4;
+            transform: scale(1.02);
+            box-shadow: 0 10px 22px rgba(47, 65, 107, 0.14);
+        }
+
+        .copy-btn {
+            padding: 5px 9px;
+            border: 1px solid rgba(219, 226, 241, 0.9);
+            border-radius: 7px;
+            color: #42516c;
+            background: rgba(255, 255, 255, 0.94);
+            box-shadow: 0 3px 8px rgba(36, 54, 93, 0.12);
+        }
+
+        .copy-btn:hover {
+            color: var(--imgm-blue-dark);
+            background: #fff;
+        }
+
+        .copy-btn:disabled {
+            pointer-events: none;
+        }
+
+        .pagination {
+            gap: 7px;
+            margin-top: 24px;
+        }
+
+        .pagination button {
+            min-width: 34px;
+            height: 31px;
+            padding: 5px 10px;
+            border: 1px solid #dfe5ef;
+            border-radius: 999px;
+            color: #687792;
+            background: #fff;
+            font-size: 12px;
+            transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+        }
+
+        .pagination button:hover {
+            border-color: #c7d3f4;
+            color: var(--imgm-blue-dark);
+            background: var(--imgm-blue-soft);
+            transform: translateY(-1px);
+        }
+
+        .pagination-info {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            min-height: 31px;
+            padding: 4px 9px;
+            border: 1px solid #e0e7f5;
+            border-radius: 999px;
+            color: #7c899f;
+            background: #f0f4ff;
+            font-size: 12px;
+        }
+
+        .page-current {
+            display: inline-grid;
+            place-items: center;
+            min-width: 23px;
+            height: 23px;
+            padding: 0 6px;
+            border-radius: 999px;
+            color: #fff;
+            background: var(--imgm-blue);
+            box-shadow: 0 3px 7px rgba(91, 124, 250, 0.24);
+            font-weight: 700;
+        }
+
+        .ai-panel {
+            border-color: #e0e6f0;
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 6px 22px rgba(36, 55, 88, 0.08);
+        }
+
+        .ai-panel-header {
+            padding: 14px 16px 11px;
+            color: var(--imgm-text);
+            background: #fff;
+            border-bottom: 1px solid #e7ebf3;
+        }
+
+        .ai-header-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .ai-title-wrap {
+            display: flex;
+            align-items: center;
+            min-width: 0;
+            gap: 8px;
+        }
+
+        .ai-brand-icon {
+            display: grid;
+            place-items: center;
+            width: 25px;
+            height: 25px;
+            border-radius: 8px;
+            color: var(--imgm-blue-dark);
+            background: var(--imgm-blue-soft);
+            font-size: 16px;
+        }
+
+        .ai-panel-header h2 {
+            margin: 0;
+            overflow: hidden;
+            color: var(--imgm-text);
+            font-size: 16px;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .ai-new-conversation {
+            display: inline-flex;
+            align-items: center;
+            flex: 0 0 auto;
+            min-height: 28px;
+            padding: 0 10px;
+            border: 1px solid #d9e3f2;
+            border-radius: 8px;
+            color: #4d638d;
+            background: #f8faff;
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .ai-new-conversation:hover {
+            border-color: #aebef8;
+            color: #2f5ae0;
+            background: #eef3ff;
+        }
+
+        .ai-status {
+            min-height: 16px;
+            margin: 6px 0 0 33px;
+            color: #8a96aa;
+            font-size: 11px;
+        }
+
+        .ai-messages {
+            padding: 14px 13px;
+            background: #fff;
+        }
+
+        .ai-message {
+            max-width: 90%;
+            margin-bottom: 12px;
+            padding: 9px 11px;
+            border-radius: 12px;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .ai-message.assistant {
+            border: 1px solid var(--imgm-blue);
+            border-left: 4px solid var(--imgm-blue);
+            border-bottom-left-radius: 12px;
+            color: #35445e;
+            background: #fff;
+        }
+
+        .ai-message.user {
+            border: 1px solid #e5eaf2;
+            border-bottom-right-radius: 12px;
+            color: #34435c;
+            background: #eef2f7;
+        }
+
+        .ai-suggestions {
+            padding: 0 13px 10px;
+            background: #fff;
+        }
+
+        .ai-suggestion {
+            border-color: #d9e2fb;
+            color: var(--imgm-blue-dark);
+            background: var(--imgm-blue-soft);
+        }
+
+        .ai-results-section {
+            position: absolute;
+            z-index: 20;
+            right: 0;
+            bottom: calc(100% + 8px);
+            left: 0;
+            padding: 10px 13px;
+            border-top-color: #e7ebf2;
+            border: 1px solid #e1e7f1;
+            border-radius: 11px;
+            background: #fff;
+            box-shadow: 0 8px 24px rgba(36, 55, 88, 0.14);
+        }
+
+        .ai-results-section[hidden] { display: none; }
+
+        .ai-results-heading {
+            color: #7b879b;
+        }
+
+        .ai-results-heading-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .ai-results-close {
+            width: 22px;
+            height: 22px;
+            padding: 0;
+            border: 0;
+            border-radius: 50%;
+            color: #8390a5;
+            background: transparent;
+            cursor: pointer;
+            font-size: 18px;
+            line-height: 20px;
+        }
+
+        .ai-results-close:hover {
+            color: #4269ef;
+            background: #eef3ff;
+        }
+
+        .ai-result-card {
+            border-color: #e1e7f1;
+            border-radius: 9px;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+
+        .ai-result-card:hover {
+            border-color: #c7d4fa;
+            transform: scale(1.02);
+            box-shadow: 0 5px 12px rgba(45, 65, 110, 0.12);
+        }
+
+        .ai-show-gallery {
+            border-color: #cfdbfb;
+            border-radius: 999px;
+            color: var(--imgm-blue-dark);
+            background: var(--imgm-blue-soft);
+        }
+
+        .ai-composer {
+            position: relative;
+            gap: 8px;
+            padding: 11px 13px 13px;
+            border-top-color: #e7ebf2;
+            background: #fff;
+            overflow: visible;
+        }
+
+        .ai-message-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            margin-bottom: 12px;
+        }
+
+        .ai-message-wrap.user { align-items: flex-end; }
+        .ai-message-wrap .ai-message { margin-bottom: 4px; }
+
+        .ai-replay-search {
+            padding: 3px 8px;
+            border: 1px solid #d9e2fb;
+            border-radius: 999px;
+            color: var(--imgm-blue-dark);
+            background: var(--imgm-blue-soft);
+            cursor: pointer;
+            font-size: 11px;
+        }
+
+        .ai-replay-search:hover {
+            border-color: #aebef8;
+            background: #eaf0ff;
+        }
+
+        .ai-composer textarea {
+            min-height: 42px;
+            padding: 9px 10px;
+            border-color: #dfe5ef;
+            border-radius: 10px;
+            color: var(--imgm-text);
+            background: #fbfcfe;
+        }
+
+        .ai-composer textarea:focus {
+            border-color: #aebef8;
+            box-shadow: 0 0 0 3px rgba(91, 124, 250, 0.12);
+            background: #fff;
+        }
+
+        .ai-send {
+            height: 36px;
+            padding: 0 14px;
+            border-radius: 9px;
+            background: var(--imgm-blue);
+            box-shadow: 0 4px 10px rgba(91, 124, 250, 0.2);
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .ai-send:hover:not(:disabled) {
+            background: var(--imgm-blue-dark);
+        }
+
+        /* ChatGPT 风格的内嵌输入框：按钮与文本输入属于同一个 composer。 */
+        .ai-composer {
+            display: block;
+        }
+
+        .ai-input-shell {
+            position: relative;
+            display: flex;
+            align-items: flex-end;
+            min-height: 50px;
+            padding: 9px 10px 9px 14px;
+            border: 1px solid #d9e1ee;
+            border-radius: 18px;
+            background: #f7f9fc;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+        }
+
+        .ai-input-shell:focus-within {
+            border-color: #aebef8;
+            background: #fff;
+            box-shadow: 0 0 0 3px rgba(91, 124, 250, 0.12);
+        }
+
+        .ai-input-shell textarea,
+        .ai-input-shell textarea:focus {
+            flex: 1;
+            width: 100%;
+            min-height: 24px;
+            max-height: 120px;
+            height: 24px;
+            margin: 0;
+            padding: 3px 8px 3px 0;
+            border: 0;
+            border-radius: 0;
+            outline: 0;
+            resize: none;
+            overflow-y: hidden;
+            color: var(--imgm-text);
+            background: transparent;
+            box-shadow: none;
+            line-height: 1.45;
+        }
+
+        .ai-input-shell textarea::placeholder {
+            color: #8b98ad;
+        }
+
+        .ai-input-shell textarea {
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+        }
+
+        .ai-input-shell textarea::-webkit-scrollbar {
+            width: 0;
+            height: 0;
+        }
+
+        .ai-input-shell .ai-send {
+            flex: 0 0 32px;
+            display: grid;
+            place-items: center;
+            width: 32px;
+            height: 32px;
+            margin-left: 8px;
+            padding: 0;
+            border: 0;
+            border-radius: 50%;
+            color: #fff;
+            background: var(--imgm-blue);
+            box-shadow: 0 3px 8px rgba(91, 124, 250, 0.24);
+        }
+
+        .ai-input-shell .ai-send svg {
+            width: 16px;
+            height: 16px;
+            fill: currentColor;
+        }
+
+        .ai-input-shell .ai-send:hover:not(:disabled) {
+            background: var(--imgm-blue-dark);
+            box-shadow: 0 4px 10px rgba(91, 124, 250, 0.3);
+            transform: translateY(-1px);
+        }
+
+        .ai-input-shell .ai-send:disabled {
+            cursor: wait;
+            opacity: 0.48;
+            box-shadow: none;
+        }
+
+        .ai-message.assistant p {
+            margin: 0 0 8px;
+            white-space: normal;
+        }
+
+        .ai-message.assistant p:last-child {
+            margin-bottom: 0;
+        }
+
+        .ai-message.assistant h1,
+        .ai-message.assistant h2,
+        .ai-message.assistant h3,
+        .ai-message.assistant h4,
+        .ai-message.assistant h5,
+        .ai-message.assistant h6 {
+            margin: 0 0 8px;
+            color: #263957;
+            line-height: 1.35;
+        }
+
+        .ai-message.assistant ul,
+        .ai-message.assistant ol {
+            margin: 0 0 8px;
+            padding-left: 20px;
+            white-space: normal;
+        }
+
+        .ai-message.assistant li + li {
+            margin-top: 3px;
+        }
+
+        .ai-message.assistant blockquote {
+            margin: 0 0 8px;
+            padding: 2px 0 2px 10px;
+            border-left: 3px solid #c9d5fa;
+            color: #61708a;
+            white-space: normal;
+        }
+
+        .ai-message.assistant code {
+            padding: 2px 5px;
+            border-radius: 5px;
+            color: #3e4f75;
+            background: #f0f3fa;
+            font-family: Consolas, "SFMono-Regular", monospace;
+            font-size: 0.92em;
+        }
+
+        .ai-message.assistant pre {
+            max-width: 100%;
+            margin: 0 0 8px;
+            padding: 9px 10px;
+            overflow-x: auto;
+            border-radius: 8px;
+            color: #e8eefc;
+            background: #202b42;
+            white-space: pre;
+        }
+
+        .ai-message.assistant pre code {
+            padding: 0;
+            color: inherit;
+            background: transparent;
+            font-size: 12px;
+        }
+
+        .ai-message.assistant a {
+            color: var(--imgm-blue-dark);
+            text-decoration: underline;
+        }
+
+        .ai-message.assistant hr {
+            margin: 8px 0;
+            border: 0;
+            border-top: 1px solid #e3e8f2;
+        }
+
+        /* 侧栏采用截图中的深色窄栏布局。 */
+        .imgm-sidebar {
+            flex: 0 0 54px;
+            width: 54px;
+            padding: 12px 5px 10px;
+            border: 0;
+            border-radius: 0;
+            background: #101a2d;
+            box-shadow: none;
+        }
+
+        .imgm-nav {
+            flex: 0 0 auto;
+            gap: 7px;
+            margin-top: 0;
+        }
+
+        .imgm-nav-item,
+        .imgm-settings-button {
+            position: relative;
+            width: 44px;
+            min-height: 54px;
+            padding: 5px 2px;
+            border-radius: 8px;
+            color: #91a0b9;
+            transition: background 0.18s ease, color 0.18s ease;
+        }
+
+        .imgm-nav-item:hover,
+        .imgm-settings-button:hover {
+            color: #d9e4f8;
+            background: #1d2940;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .imgm-nav-item.active {
+            color: #f4f7ff;
+            background: #27344c;
+            box-shadow: none;
+        }
+
+        .imgm-nav-item.active::before {
+            position: absolute;
+            top: 11px;
+            bottom: 11px;
+            left: 0;
+            width: 2px;
+            border-radius: 2px;
+            background: #3d8bff;
+            content: "";
+        }
+
+        .imgm-nav-icon {
+            width: 25px;
+            height: 23px;
+            margin-bottom: 3px;
+            border-radius: 5px;
+            color: #91a0b9;
+            background: transparent;
+            font-size: 16px;
+        }
+
+        .imgm-nav-icon svg {
+            width: 18px;
+            height: 18px;
+            fill: none;
+            stroke: currentColor;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            stroke-width: 1.5;
+        }
+
+        .imgm-nav-item.active .imgm-nav-icon {
+            color: #3d8bff;
+            background: transparent;
+        }
+
+        .imgm-nav-label {
+            max-width: 42px;
+            overflow: hidden;
+            color: inherit;
+            font-size: 9px;
+            line-height: 1.15;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .imgm-sidebar-divider {
+            width: 26px;
+            height: 1px;
+            margin: auto 0 9px;
+            background: #29364d;
+        }
+
+        .imgm-settings-button {
+            min-height: 54px;
+        }
+
+        .imgm-settings-button .imgm-nav-icon {
+            color: #91a0b9;
+        }
+
+        .settings-popover {
+            left: 62px;
+        }
+
+        .settings-popover {
+            position: fixed;
+            z-index: 1200;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            width: auto;
+            padding: 24px;
+            border: 0;
+            border-radius: 0;
+            background: rgba(15, 24, 42, 0.38);
+            box-shadow: none;
+        }
+
+        .settings-popover[hidden] {
+            display: none;
+        }
+
+        .settings-dialog-backdrop {
+            position: absolute;
+            inset: 0;
+        }
+
+        .settings-panel {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            width: min(900px, calc(100vw - 48px));
+            height: min(650px, calc(100vh - 48px));
+            min-height: 480px;
+            overflow: hidden;
+            border: 1px solid #dce4f0;
+            border-radius: 16px;
+            background: #fff;
+            box-shadow: 0 24px 70px rgba(23, 39, 72, 0.28);
+        }
+
+        .settings-dialog-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            min-height: 68px;
+            padding: 12px 20px;
+            border-bottom: 1px solid #e8edf4;
+            background: #fff;
+        }
+
+        .settings-dialog-kicker {
+            margin: 0 0 2px;
+            color: #7c8aa2;
+            font-size: 10px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .settings-dialog-header h2 {
+            margin: 0;
+            color: #25324a;
+            font-size: 19px;
+        }
+
+        .settings-close {
+            width: 30px;
+            height: 30px;
+            border: 0;
+            border-radius: 8px;
+            color: #65738b;
+            background: #f1f4f9;
+            cursor: pointer;
+            font-size: 20px;
+            line-height: 1;
+        }
+
+        .settings-close:hover {
+            color: #2f5ae0;
+            background: #eaf0ff;
+        }
+
+        .settings-dialog-body {
+            display: flex;
+            flex: 1;
+            min-height: 0;
+        }
+
+        .settings-menu {
+            flex: 0 0 178px;
+            padding: 14px 10px;
+            background: #f5f7fa;
+        }
+
+        .settings-menu-item {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            min-height: 40px;
+            margin-bottom: 4px;
+            padding: 0 12px;
+            gap: 9px;
+            border: 0;
+            border-radius: 9px;
+            color: #596981;
+            background: transparent;
+            cursor: pointer;
+            font-size: 13px;
+            text-align: left;
+        }
+
+        .settings-menu-item:hover {
+            color: #304a98;
+            background: #e9eef8;
+        }
+
+        .settings-menu-item.active {
+            color: #2f5ae0;
+            background: #dfe7fb;
+            font-weight: 600;
+        }
+
+        .settings-menu-icon {
+            display: grid;
+            flex: 0 0 18px;
+            place-items: center;
+            width: 18px;
+            height: 18px;
+            color: currentColor;
+            font-size: 15px;
+        }
+
+        .settings-menu-icon svg {
+            width: 17px;
+            height: 17px;
+            fill: none;
+            stroke: currentColor;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            stroke-width: 1.6;
+        }
+
+        .settings-content {
+            flex: 1;
+            min-width: 0;
+            overflow-y: auto;
+            padding: 24px 28px;
+            background: #fff;
+        }
+
+        .settings-section[hidden] {
+            display: none;
+        }
+
+        .settings-section-header {
+            margin-bottom: 20px;
+        }
+
+        .settings-section-header h3 {
+            margin: 0 0 6px;
+            color: #263957;
+            font-size: 18px;
+        }
+
+        .settings-section-header p {
+            margin: 0;
+            color: #8190a7;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+
+        .settings-overview-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+
+        .settings-overview-card {
+            padding: 14px;
+            border: 1px solid #e3e9f2;
+            border-radius: 10px;
+            background: #f8faff;
+        }
+
+        .settings-overview-card span {
+            display: block;
+            margin-bottom: 6px;
+            color: #8190a7;
+            font-size: 11px;
+        }
+
+        .settings-overview-card strong {
+            display: block;
+            overflow: hidden;
+            color: #334a78;
+            font-size: 14px;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .settings-form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 15px 18px;
+        }
+
+        .settings-field {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            gap: 6px;
+            color: #53627a;
+            font-size: 12px;
+        }
+
+        .settings-field.full {
+            grid-column: 1 / -1;
+        }
+
+        .settings-field input,
+        .settings-field select {
+            width: 100%;
+            min-height: 36px;
+            padding: 7px 10px;
+            border: 1px solid #dbe3ef;
+            border-radius: 8px;
+            outline: 0;
+            color: #2d3d5a;
+            background: #fbfcfe;
+            font-size: 12px;
+        }
+
+        .settings-field input:focus,
+        .settings-field select:focus,
+        .shortcut-input:focus {
+            border-color: #8fa8f4;
+            box-shadow: 0 0 0 3px rgba(91, 124, 250, 0.12);
+        }
+
+        .settings-field input[type="number"] {
+            max-width: 160px;
+        }
+
+        .settings-field-description {
+            margin: -1px 0 0;
+            color: #94a0b2;
+            font-size: 11px;
+            line-height: 1.5;
+        }
+
+        .settings-input-with-action {
+            display: flex;
+            min-width: 0;
+        }
+
+        .settings-input-with-action input {
+            border-top-right-radius: 0;
+            border-bottom-right-radius: 0;
+        }
+
+        .settings-input-action {
+            flex: 0 0 auto;
+            min-width: 54px;
+            border: 1px solid #dbe3ef;
+            border-left: 0;
+            border-radius: 0 8px 8px 0;
+            color: #5670bb;
+            background: #f1f5ff;
+            cursor: pointer;
+            font-size: 11px;
+        }
+
+        .settings-subsection-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin: 22px 0 10px;
+            color: #354766;
+            font-size: 13px;
+        }
+
+        .settings-provider-toolbar {
+            display: flex;
+            align-items: end;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 14px;
+        }
+
+        .settings-provider-toolbar .settings-field {
+            flex: 1;
+        }
+
+        .settings-action-button {
+            min-height: 34px;
+            padding: 0 12px;
+            border: 1px solid #ccd8f5;
+            border-radius: 8px;
+            color: #4263c1;
+            background: #f3f6ff;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .settings-action-button:hover:not(:disabled) {
+            border-color: #aebef8;
+            background: #e9efff;
+        }
+
+        .settings-action-button.primary {
+            border-color: #5b7cfa;
+            color: #fff;
+            background: #5b7cfa;
+        }
+
+        .settings-action-button.primary:hover:not(:disabled) {
+            background: #4664d8;
+        }
+
+        .settings-action-button:disabled {
+            cursor: wait;
+            opacity: 0.55;
+        }
+
+        .llm-provider-list {
+            display: grid;
+            gap: 12px;
+        }
+
+        .llm-provider-card {
+            padding: 15px;
+            border: 1px solid #e0e7f2;
+            border-radius: 11px;
+            background: #fbfcff;
+        }
+
+        .llm-provider-card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 13px;
+        }
+
+        .llm-provider-card-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #304263;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .llm-provider-card-title input {
+            width: 150px;
+            min-height: 30px;
+            padding: 4px 8px;
+            border: 1px solid #dbe3ef;
+            border-radius: 7px;
+            color: #304263;
+            background: #fff;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .llm-provider-card-actions {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+
+        .settings-check-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            color: #697890;
+            font-size: 11px;
+        }
+
+        .settings-delete-button {
+            border: 0;
+            color: #a36872;
+            background: transparent;
+            cursor: pointer;
+            font-size: 11px;
+        }
+
+        .settings-delete-button:hover {
+            color: #c23f50;
+        }
+
+        .llm-provider-card .settings-form-grid {
+            gap: 11px 14px;
+        }
+
+        .llm-provider-card-footer {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 13px;
+        }
+
+        .llm-provider-status,
+        .settings-status {
+            min-height: 16px;
+            color: #7d8ba2;
+            font-size: 11px;
+        }
+
+        .llm-provider-status.success,
+        .settings-status.success {
+            color: #229b6b;
+        }
+
+        .llm-provider-status.error,
+        .settings-status.error {
+            color: #c34d5c;
+        }
+
+        .shortcut-list {
+            display: grid;
+            gap: 10px;
+        }
+
+        .shortcut-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 190px;
+            align-items: center;
+            gap: 18px;
+            padding: 11px 0;
+            border-bottom: 1px solid #edf1f6;
+        }
+
+        .shortcut-row:last-child {
+            border-bottom: 0;
+        }
+
+        .shortcut-copy strong {
+            display: block;
+            margin-bottom: 3px;
+            color: #354766;
+            font-size: 12px;
+        }
+
+        .shortcut-copy span {
+            color: #919db0;
+            font-size: 11px;
+        }
+
+        .shortcut-input {
+            width: 100%;
+            min-height: 34px;
+            padding: 6px 9px;
+            border: 1px solid #dbe3ef;
+            border-radius: 8px;
+            outline: 0;
+            color: #3e548d;
+            background: #fbfcfe;
+            cursor: pointer;
+            font-size: 12px;
+            text-align: center;
+        }
+
+        .settings-dialog-footer {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            min-height: 62px;
+            padding: 12px 20px;
+            gap: 10px;
+            border-top: 1px solid #e8edf4;
+            background: #fff;
+        }
+
+        .settings-dialog-footer .settings-status {
+            flex: 1;
+        }
+
+        .llm-provider-template-dialog {
+            position: absolute;
+            z-index: 4;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            padding: 20px;
+            background: rgba(15, 24, 42, 0.2);
+        }
+
+        .llm-provider-template-dialog[hidden] {
+            display: none;
+        }
+
+        .llm-provider-template-backdrop {
+            position: absolute;
+            inset: 0;
+        }
+
+        .llm-provider-template-panel {
+            position: relative;
+            width: min(520px, 100%);
+            padding: 20px;
+            border: 1px solid #dce4f0;
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 18px 50px rgba(23, 39, 72, 0.22);
+        }
+
+        .llm-provider-template-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+
+        .llm-provider-template-header h4 {
+            margin: 0 0 5px;
+            color: #263957;
+            font-size: 16px;
+        }
+
+        .llm-provider-template-header p {
+            margin: 0;
+            color: #8190a7;
+            font-size: 11px;
+            line-height: 1.5;
+        }
+
+        .llm-provider-template-close {
+            flex: 0 0 auto;
+            width: 27px;
+            height: 27px;
+            border: 0;
+            border-radius: 7px;
+            color: #65738b;
+            background: #f1f4f9;
+            cursor: pointer;
+            font-size: 18px;
+            line-height: 1;
+        }
+
+        .llm-provider-template-close:hover {
+            color: #2f5ae0;
+            background: #eaf0ff;
+        }
+
+        .llm-provider-template-list {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .llm-provider-template-option {
+            display: flex;
+            min-height: 82px;
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: center;
+            padding: 12px 13px;
+            border: 1px solid #dfe6f1;
+            border-radius: 10px;
+            color: #31415c;
+            background: #fbfcff;
+            cursor: pointer;
+            text-align: left;
+        }
+
+        .llm-provider-template-option:hover {
+            border-color: #9eb2f3;
+            background: #f2f5ff;
+            box-shadow: 0 4px 12px rgba(70, 100, 216, 0.1);
+        }
+
+        .llm-provider-template-option strong {
+            margin-bottom: 5px;
+            color: #304a98;
+            font-size: 13px;
+        }
+
+        .llm-provider-template-option span {
+            color: #8491a8;
+            font-size: 10px;
+            line-height: 1.4;
+        }
+
+        .llm-provider-template-footer {
+            display: flex;
+            justify-content: flex-end;
+            margin-top: 16px;
+        }
+
+        @media (max-width: 760px) {
+            .settings-panel {
+                width: calc(100vw - 24px);
+                height: calc(100vh - 24px);
+            }
+
+            .settings-menu {
+                flex-basis: 132px;
+            }
+
+            .settings-content {
+                padding: 20px 16px;
+            }
+
+            .settings-form-grid,
+            .settings-overview-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .settings-field.full {
+                grid-column: auto;
+            }
+        }
+
+        .embedding-index-dialog {
+            position: fixed;
+            z-index: 1000;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            padding: 28px;
+            background: rgba(18, 30, 55, 0.34);
+        }
+
+        .embedding-index-dialog[hidden] { display: none; }
+
+        .embedding-index-panel {
+            display: flex;
+            flex-direction: column;
+            width: min(820px, 92vw);
+            max-height: min(720px, 88vh);
+            overflow: hidden;
+            border: 1px solid #dfe6f1;
+            border-radius: 16px;
+            background: #f8faff;
+            box-shadow: 0 22px 60px rgba(31, 54, 96, 0.28);
+        }
+
+        .embedding-index-header,
+        .embedding-index-footer {
+            padding: 16px 20px;
+            background: #fff;
+        }
+
+        .embedding-index-header { border-bottom: 1px solid #e6ebf3; }
+        .embedding-index-header h2 { margin: 0 0 7px; font-size: 18px; }
+        .embedding-index-header p { margin: 0; color: #5c6c85; font-size: 13px; word-break: break-all; }
+        .embedding-index-summary { margin-top: 8px !important; color: #5b7cfa !important; }
+
+        .embedding-index-groups {
+            flex: 1;
+            min-height: 180px;
+            overflow: auto;
+            padding: 12px 16px;
+        }
+
+        .embedding-index-group {
+            overflow: hidden;
+            margin-bottom: 10px;
+            border: 1px solid #e0e7f2;
+            border-radius: 10px;
+            background: #fff;
+        }
+
+        .embedding-index-group-header { display: flex; align-items: center; min-height: 44px; padding: 0 12px; gap: 10px; }
+        .embedding-index-group-toggle {
+            display: flex;
+            flex: 1;
+            align-items: center;
+            min-width: 0;
+            padding: 8px 0;
+            border: 0;
+            color: #31415c;
+            background: transparent;
+            cursor: pointer;
+            font-weight: 600;
+            text-align: left;
+        }
+        .embedding-index-group-toggle > span { overflow: hidden; margin-left: 9px; text-overflow: ellipsis; white-space: nowrap; }
+        .embedding-index-group-toggle[aria-expanded="true"] { color: #4269ef; }
+        .embedding-index-group-toggle[aria-expanded="true"]::first-letter { transform: rotate(90deg); }
+
+        .embedding-index-items { border-top: 1px solid #edf1f7; }
+        .embedding-index-item {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr) 54px;
+            align-items: center;
+            min-height: 62px;
+            padding: 7px 13px;
+            gap: 12px;
+            border-bottom: 1px solid #f0f3f7;
+            cursor: pointer;
+        }
+        .embedding-index-item:last-child { border-bottom: 0; }
+        .embedding-index-item:hover { background: #f4f7ff; }
+        .embedding-index-file-name { overflow: hidden; color: #374151; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+        .embedding-index-preview { width: 52px; height: 46px; border-radius: 6px; background: #eef2f7; object-fit: cover; }
+
+        .embedding-index-footer { display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #e6ebf3; }
+        .embedding-index-footer button { min-width: 76px; }
+        .embedding-index-apply { border-color: #5b7cfa; color: #fff; background: #5b7cfa; }
+        .embedding-index-apply:hover:not(:disabled) {
+            border-color: #4269ef;
+            color: #fff;
+            background: #4269ef;
+        }
+        .embedding-index-apply:focus:not(:disabled) { color: #fff; }
+        .embedding-index-apply:focus-visible:not(:disabled) {
+            outline: 3px solid rgba(91, 124, 250, 0.28);
+            outline-offset: 2px;
+        }
+        .embedding-index-apply:active:not(:disabled) {
+            border-color: #304fc1;
+            color: #fff;
+            background: #304fc1;
+        }
+
+        .embedding-index-progress {
+            position: fixed;
+            z-index: 900;
+            right: 22px;
+            bottom: 22px;
+            width: min(360px, calc(100vw - 44px));
+            padding: 14px;
+            border: 1px solid #dce5f3;
+            border-radius: 12px;
+            background: #fff;
+            box-shadow: 0 10px 30px rgba(38, 59, 97, 0.16);
+        }
+        .embedding-index-progress[hidden] { display: none; }
+        .embedding-index-progress-title { display: block; margin-bottom: 9px; color: #334155; font-size: 13px; font-weight: 600; }
+        .embedding-index-progress progress { width: 100%; height: 7px; accent-color: #5b7cfa; }
+        .embedding-index-progress-file { display: block; overflow: hidden; margin-top: 8px; color: #75839a; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+        .embedding-index-progress.is-error { border-color: #f3b4b4; }
+        .embedding-index-progress-close { display: none; float: right; margin: -4px -3px 0 10px; padding: 2px 7px; border: 1px solid #dbe3ef; border-radius: 6px; color: #60708a; background: #fff; cursor: pointer; }
+        .embedding-index-progress.is-complete .embedding-index-progress-close { display: block; }
+        .embedding-index-progress-close:hover { color: #4269ef; border-color: #aebef8; background: #f4f7ff; }
+    </style>
 </head>
-
 <body>
-	<!-- 
-		<script src="node_modules/jquery/dist/jquery.min.js"></script>
-		<script src="node_modules/toastr/build/toastr.min.js"></script> 
-		-->
-	<!-- 
-			像CSS，就需要使用link进行引入，不然就会默认被当做js进行识别
-			其他方案就需要WebPack进行配置，link标签引入CSS比较好
-		 -->
-	<!-- <script src="node_modules/notyf/notyf.min.css"></script> -->
-	<link rel="stylesheet" href="node_modules/notyf/notyf.min.css">
+    <link rel="stylesheet" href="node_modules/notyf/notyf.min.css">
 
-	<!-- <script src="./renderer.js"></script> -->
-	<h1 style="text-align: center;">图片检索工具</h1>
-	<p>
-		请选择扫描文件夹路径：<span id="file-path"></span>
-	</p>
-	<div style="display: flex;justify-content: space-between;">
-		<div>
-			<button id="select-folder">选择文件夹</button>
-			<button id="clear-path">清空路径</button>
-			<button id="start-search">开始搜索</button>
-			<button id="refresh-pic">刷新图片</button>
-			<button id="check-cache">查看缓存</button>
-		</div>
-		<div style="display: flex;">
-			<input type="text" id="search-input">
-			<button id="search-button">搜索图片</button>
-		</div>
+    <div id="app-shell" class="app-shell">
+    <aside class="imgm-sidebar" aria-label="主导航">
+        <nav class="imgm-nav" aria-label="功能导航">
+            <button class="imgm-nav-item active" type="button" data-target="local-section" aria-controls="local-section" aria-current="page">
+                <span class="imgm-nav-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"></rect><circle cx="8" cy="8" r="1"></circle><path d="m6 17 4-4 3 3 2-2 3 3"></path></svg>
+                </span>
+                <span class="imgm-nav-label">图片库</span>
+            </button>
+            <button class="imgm-nav-item" type="button" data-target="rir-section" aria-controls="rir-section">
+                <span class="imgm-nav-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M7 5v5a3 3 0 0 0 3 3h4a3 3 0 0 1 3 3v3"></path><path d="M7 5h.01M17 19h.01"></path><path d="M17 14v5M14 16l3-2 3 2"></path></svg>
+                </span>
+                <span class="imgm-nav-label">远程RIR</span>
+            </button>
+        </nav>
+        <div class="imgm-sidebar-divider"></div>
+        <button id="settings-button" class="imgm-settings-button" type="button" aria-expanded="false" aria-controls="settings-popover">
+            <span class="imgm-nav-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h14"></path><circle cx="9" cy="6" r="1.5"></circle><circle cx="15" cy="12" r="1.5"></circle><circle cx="11" cy="18" r="1.5"></circle></svg>
+            </span>
+            <span class="imgm-nav-label">设置</span>
+        </button>
+        <div id="settings-popover" class="settings-popover" hidden role="dialog" aria-modal="true" aria-labelledby="settings-title">
+            <div class="settings-dialog-backdrop" data-settings-close></div>
+            <section class="settings-panel">
+                <header class="settings-dialog-header">
+                    <div>
+                        <p class="settings-dialog-kicker">IMGM SETTINGS</p>
+                        <h2 id="settings-title">设置</h2>
+                    </div>
+                    <button id="settings-close" class="settings-close" type="button" aria-label="关闭设置">×</button>
+                </header>
+                <div class="settings-dialog-body">
+                    <nav class="settings-menu" aria-label="设置分类">
+                        <button class="settings-menu-item active" type="button" data-settings-tab="general">
+                            <span class="settings-menu-icon" aria-hidden="true">⚙</span>
+                            <span>通用</span>
+                        </button>
+                        <button class="settings-menu-item" type="button" data-settings-tab="llm">
+                            <span class="settings-menu-icon" aria-hidden="true">✦</span>
+                            <span>LLM 设置</span>
+                        </button>
+                        <button class="settings-menu-item" type="button" data-settings-tab="library">
+                            <span class="settings-menu-icon" aria-hidden="true">▣</span>
+                            <span>图片库配置</span>
+                        </button>
+                        <button class="settings-menu-item" type="button" data-settings-tab="shortcuts">
+                            <span class="settings-menu-icon" aria-hidden="true">⌨</span>
+                            <span>快捷键</span>
+                        </button>
+                        <button class="settings-menu-item" type="button" data-settings-tab="rir">
+                            <span class="settings-menu-icon" aria-hidden="true">↗</span>
+                            <span>RIR 配置</span>
+                        </button>
+                    </nav>
+                    <div class="settings-content">
+                        <section class="settings-section" data-settings-section="general">
+                            <div class="settings-section-header">
+                                <h3>通用设置</h3>
+                                <p>管理当前应用的运行状态与常用选项。</p>
+                            </div>
+                            <div class="settings-overview-grid">
+                                <div class="settings-overview-card">
+                                    <span>当前激活的 LLM</span>
+                                    <strong id="settings-active-llm">未配置</strong>
+                                </div>
+                                <div class="settings-overview-card">
+                                    <span>搜索结果缓存上限</span>
+                                    <strong id="settings-history-limit-summary">50 条</strong>
+                                </div>
+                            </div>
+                            <div class="settings-row">
+                                <span>当前图片目录</span>
+                                <strong id="settings-path">未选择</strong>
+                            </div>
+                            <div class="settings-row">
+                                <div class="settings-toggle-copy">
+                                    <span class="settings-toggle-title">终端日志转发</span>
+                                    <span class="settings-toggle-description">复制渲染进程的 console 输出</span>
+                                </div>
+                                <label class="settings-switch" aria-label="开关终端日志转发">
+                                    <input id="forward-renderer-console" type="checkbox" checked>
+                                    <span class="settings-switch-track" aria-hidden="true"></span>
+                                </label>
+                            </div>
+                        </section>
+
+                        <section class="settings-section" data-settings-section="llm" hidden>
+                            <div class="settings-section-header">
+                                <h3>LLM 设置</h3>
+                                <p>支持多个 OpenAI 兼容协议供应商，但同一时间只能激活一个配置。</p>
+                            </div>
+                            <div class="settings-provider-toolbar">
+                                <label class="settings-field">
+                                    <span>当前激活配置</span>
+                                    <select id="llm-active-provider" aria-label="当前激活的 LLM 配置"></select>
+                                </label>
+                                <button id="llm-add-provider" class="settings-action-button" type="button">+ 添加供应商</button>
+                            </div>
+                            <div id="llm-provider-list" class="llm-provider-list"></div>
+                            <p id="llm-settings-status" class="settings-status" role="status"></p>
+                        </section>
+
+                        <section class="settings-section" data-settings-section="library" hidden>
+                            <div class="settings-section-header">
+                                <h3>图片库配置</h3>
+                                <p>控制目录扫描和 AI 搜索结果在本地保留的历史记录数量。</p>
+                            </div>
+                            <div class="settings-form-grid">
+                                <label class="settings-field">
+                                    <span>搜索结果缓存数量上限</span>
+                                    <input id="search-history-limit" type="number" min="1" max="500" step="1" inputmode="numeric">
+                                    <span class="settings-field-description">超过上限后会自动删除最旧的搜索结果记录。</span>
+                                </label>
+                            </div>
+                        </section>
+
+                        <section class="settings-section" data-settings-section="shortcuts" hidden>
+                            <div class="settings-section-header">
+                                <h3>快捷键</h3>
+                                <p>点击输入框后按下组合键即可设置，按 Esc 清空当前快捷键。</p>
+                            </div>
+                            <div id="settings-shortcut-list" class="shortcut-list">
+                                <div class="shortcut-row"><div class="shortcut-copy"><strong>开始搜图</strong><span>扫描当前选定的图片目录</span></div><input class="shortcut-input" data-shortcut-action="startSearch" readonly aria-label="开始搜图快捷键"></div>
+                                <div class="shortcut-row"><div class="shortcut-copy"><strong>刷新</strong><span>刷新当前图片列表</span></div><input class="shortcut-input" data-shortcut-action="refreshGallery" readonly aria-label="刷新快捷键"></div>
+                                <div class="shortcut-row"><div class="shortcut-copy"><strong>索引图片</strong><span>打开图片索引管理弹窗</span></div><input class="shortcut-input" data-shortcut-action="openImageIndex" readonly aria-label="索引图片快捷键"></div>
+                                <div class="shortcut-row"><div class="shortcut-copy"><strong>上一个缓存</strong><span>查看上一次搜索结果</span></div><input class="shortcut-input" data-shortcut-action="previousCache" readonly aria-label="上一个缓存快捷键"></div>
+                                <div class="shortcut-row"><div class="shortcut-copy"><strong>下一个缓存</strong><span>查看下一次搜索结果</span></div><input class="shortcut-input" data-shortcut-action="nextCache" readonly aria-label="下一个缓存快捷键"></div>
+                                <div class="shortcut-row"><div class="shortcut-copy"><strong>切换菜单栏</strong><span>在图片库和 RIR 之间切换</span></div><input class="shortcut-input" data-shortcut-action="switchMenu" readonly aria-label="切换菜单栏快捷键"></div>
+                            </div>
+                        </section>
+
+                        <section class="settings-section" data-settings-section="rir" hidden>
+                            <div class="settings-section-header">
+                                <h3>RIR 配置</h3>
+                                <p>设置后，打开远程 RIR 模块时会自动填入该地址。</p>
+                            </div>
+                            <div class="settings-form-grid">
+                                <label class="settings-field full">
+                                    <span>默认 RIR 地址</span>
+                                    <input id="default-rir-url" type="url" placeholder="https://www.example.com:5173">
+                                    <span class="settings-field-description">请输入可访问的 http 或 https 地址，不填写则保持空白。</span>
+                                </label>
+                            </div>
+                        </section>
+                    </div>
+                </div>
+                <footer class="settings-dialog-footer">
+                    <span id="settings-status" class="settings-status" role="status"></span>
+                    <button id="settings-cancel" class="settings-action-button" type="button">取消</button>
+                    <button id="settings-save" class="settings-action-button primary" type="button">保存设置</button>
+                </footer>
+            </section>
+            <div id="llm-provider-template-dialog" class="llm-provider-template-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="llm-provider-template-title">
+                <div class="llm-provider-template-backdrop" data-provider-template-close></div>
+                <section class="llm-provider-template-panel">
+                    <header class="llm-provider-template-header">
+                        <div>
+                            <h4 id="llm-provider-template-title">选择供应商模板</h4>
+                            <p>选择后会自动填入可修改的 API 地址和模型名称，API 密钥需要你自行填写。</p>
+                        </div>
+                        <button id="llm-provider-template-close" class="llm-provider-template-close" type="button" aria-label="关闭供应商模板">×</button>
+                    </header>
+                    <div class="llm-provider-template-list">
+                        <button class="llm-provider-template-option" type="button" data-provider-template="openai">
+                            <strong>OpenAI</strong>
+                            <span>api.openai.com · gpt-4o-mini</span>
+                        </button>
+                        <button class="llm-provider-template-option" type="button" data-provider-template="deepseek">
+                            <strong>DeepSeek</strong>
+                            <span>api.deepseek.com · deepseek-chat</span>
+                        </button>
+                        <button class="llm-provider-template-option" type="button" data-provider-template="qwen">
+                            <strong>阿里云百炼</strong>
+                            <span>OpenAI 兼容模式 · qwen-plus</span>
+                        </button>
+                        <button class="llm-provider-template-option" type="button" data-provider-template="custom">
+                            <strong>其他供应商</strong>
+                            <span>自定义 API 地址和模型名称</span>
+                        </button>
+                    </div>
+                    <footer class="llm-provider-template-footer">
+                        <button id="llm-provider-template-cancel" class="settings-action-button" type="button">取消</button>
+                    </footer>
+                </section>
+            </div>
+        </div>
+    </aside>
+
+    <div class="app-layout">
+    <main class="image-browser">
+
+    <section id="local-section" class="browser-section active" data-page-section>
+    <div class="local-path-row">
+        <p>请选择扫描文件夹路径：<span id="file-path" class="url-style"></span></p>
+        <div class="search-history-controls" aria-label="搜索结果历史">
+            <button id="search-history-previous" class="search-history-button" type="button" aria-label="查看上一次搜索结果" disabled>←</button>
+            <button id="search-history-next" class="search-history-button" type="button" aria-label="查看下一次搜索结果" disabled>→</button>
+        </div>
+    </div>
+    
+    <!-- 工具栏 -->
+    <div class="toolbar">
+        <div class="toolbar-left">
+            <div class="path-controls">
+                <button id="select-folder" class="toolbar-btn">
+                    <span class="icon">📁</span> 选择文件夹
+                </button>
+                <button id="clear-path" class="toolbar-btn" title="清空当前路径">
+                    <span class="icon">✖</span>
+                </button>
+            </div>
+            
+            <div class="action-buttons">
+                <button id="start-search" class="toolbar-btn primary">
+                    <span class="icon">🔍</span> 开始搜图
+                </button>
+                <button id="refresh-pic" class="toolbar-btn ghost">
+                    <span class="icon">🔄</span> 刷新
+                </button>
+                <!-- 缓存按钮暂时隐藏；搜索结果历史仍可通过路径右侧的前进/后退按钮查看。
+                <button id="check-cache" class="toolbar-btn ghost">
+                    <span class="icon">🗃️</span> 缓存
+                </button>
+                -->
+                <button id="add-embedding" class="toolbar-btn ghost">
+                    <span class="icon">🖼️</span> 索引图片
+                </button>
+            </div>
+        </div>
+        
+        <div class="toolbar-right">
+            <div class="search-box">
+                <input type="text" id="search-input" placeholder="请输入图片名称以搜索...">
+                <button id="search-button" class="search-btn">
+                    <span class="icon">🔍</span>
+                </button>
+            </div>
+        </div>
 	</div>
+	</section>
 
-	<div class="grid-img">
-		<div class="img-item">
-			<img src="./public/img/404.png" alt="图片丢失了" class="copyable-img">
-			<button class="copy-btn">复制</button>
-			<button class="rename-btn">改标签</button>
+	<section id="rir-section" class="browser-section" data-page-section>
+	<p>当前RIR图片解析路径：<span id="rir-file-path" class="url-style">暂未获取到RIR解析路径...</span></p>
+	<div class="toolbar" >
+		<div class="toolbar-left">
+			<div class="search-box">
+				<input type="text" id="rir-parse-input" placeholder="请输入RIR文件地址...">
+				<button id="rir-parse-button" class="search-btn">
+					<span class="icon">🔍</span>
+				</button>
+			</div>
+            <button id="rir-refresh-pic" class="toolbar-btn ghost">
+                <span class="icon">🔄</span> 刷新
+            </button>
 		</div>
-		<div class="img-item">
-			<img src="./public/img/404.png" alt="图片丢失了" class="copyable-img">
-			<button class="copy-btn">复制</button>
-			<button class="rename-btn">改标签</button>
-		</div>
-		<div class="img-item">
-			<img src="./public/img/404.png" alt="图片丢失了" class="copyable-img">
-			<button class="copy-btn">复制</button>
-			<button class="rename-btn">改标签</button>
-		</div>
-		<div class="img-item">
-			<img src="./public/img/404.png" alt="图片丢失了" class="copyable-img">
-			<button class="copy-btn">复制</button>
-			<button class="rename-btn">改标签</button>
-		</div>
-		<div class="img-item">
-			<img src="./public/img/404.png" alt="图片丢失了" class="copyable-img">
-			<button class="copy-btn">复制</button>
-			<button class="rename-btn">改标签</button>
-		</div>
-		<div class="img-item">
-			<img src="./public/img/404.png" alt="图片丢失了" class="copyable-img">
-
-			<button class="copy-btn">复制</button>
-			<button class="rename-btn">改标签</button>
-		</div>
-		<div class="img-item">
-			<img src="./public/img/404.png" alt="图片丢失了" class="copyable-img">
-			<button class="copy-btn">复制</button>
-			<button class="rename-btn">改标签</button>
-		</div>
-		<div class="img-item">
-			<img src="./public/img/404.png" alt="图片丢失了" class="copyable-img">
-			<button class="copy-btn">复制</button>
-			<button class="rename-btn">改标签</button>
-		</div>
+		<div class="toolbar-right">
+            <div class="search-box">
+                <input type="text" id="rir-search-input" placeholder="请输入图片名称以搜索...">
+                <button id="rir-search-button" class="search-btn">
+                    <span class="icon">🔍</span>
+                </button>
+            </div>
+        </div>
+		
 	</div>
-	<div class="page-turn">
-		<button id="forward" style="height: inherit;display: flex; align-items: center;">&lt;</button>
-		<span>第<span id="page-num">1</span>页</span>
-		<button id="backward" style="height: inherit;display: flex; align-items: center;">&gt;</button>
-	</div>
+	</section>
+    <!-- 图片展示区域 -->
+    <div class="image-container">
+        <div class="grid-img">
+            <div class="img-item">
+                <img src="./public/img/404.png" alt="图片丢失了">
+                <button class="copy-btn" disabled hidden>复制</button>
+            </div>
+            <div class="img-item">
+                <img src="./public/img/404.png" alt="图片丢失了">
+                <button class="copy-btn" disabled hidden>复制</button>
+            </div>
+            <div class="img-item">
+                <img src="./public/img/404.png" alt="图片丢失了">
+                <button class="copy-btn" disabled hidden>复制</button>
+            </div>
+            <div class="img-item">
+                <img src="./public/img/404.png" alt="图片丢失了">
+                <button class="copy-btn" disabled hidden>复制</button>
+            </div>
+            <div class="img-item">
+                <img src="./public/img/404.png" alt="图片丢失了">
+                <button class="copy-btn" disabled hidden>复制</button>
+            </div>
+            <div class="img-item">
+                <img src="./public/img/404.png" alt="图片丢失了">
+                <button class="copy-btn" disabled hidden>复制</button>
+            </div>
+            <div class="img-item">
+                <img src="./public/img/404.png" alt="图片丢失了">
+                <button class="copy-btn" disabled hidden>复制</button>
+            </div>
+            <div class="img-item">
+                <img src="./public/img/404.png" alt="图片丢失了">
+                <button class="copy-btn" disabled hidden>复制</button>
+            </div>
+            <div class="img-item">
+                <img src="./public/img/404.png" alt="图片丢失了">
+                <button class="copy-btn" disabled hidden>复制</button>
+            </div>
+            <div class="img-item">
+                <img src="./public/img/404.png" alt="图片丢失了">
+                <button class="copy-btn" disabled hidden>复制</button>
+            </div>
+            <div class="img-item">
+                <img src="./public/img/404.png" alt="图片丢失了">
+                <button class="copy-btn" disabled hidden>复制</button>
+            </div>
+            <div class="img-item">
+                <img src="./public/img/404.png" alt="图片丢失了">
+                <button class="copy-btn" disabled hidden>复制</button>
+            </div>
+        </div>
 
-	<script>
+        <!-- 分页控件 -->
+        <div class="pagination">
+            <button id="forward">&lt; 上一页</button>
+            <span class="pagination-info">第 <span id="page-num" class="page-current">1</span> / <span id="all-page-num">1</span> 页</span>
+            <button id="backward">下一页 &gt;</button>
+        </div>
+    </div>
 
-	</script>
+    </main>
+    <aside class="ai-panel" id="ai-panel" aria-label="AI 图片问答">
+        <header class="ai-panel-header">
+            <div class="ai-header-top">
+                <div class="ai-title-wrap">
+                    <span class="ai-brand-icon" aria-hidden="true">▣</span>
+                    <h2>AI图片助手</h2>
+                </div>
+                <button id="ai-new-conversation" class="ai-new-conversation" type="button">新建对话</button>
+            </div>
+            <p id="ai-status" class="ai-status">AI 已就绪</p>
+        </header>
+        <div id="ai-messages" class="ai-messages" aria-live="polite">
+            <div class="ai-message assistant">告诉我你想找什么图片。例如：“找 8 张透明背景的咖波表情包”。</div>
+        </div>
+        <!-- <div class="ai-suggestions">
+            <button class="ai-suggestion" data-prompt="找 8 张可爱的咖波表情包">咖波表情</button>
+            <button class="ai-suggestion" data-prompt="帮我找透明背景的卡通素材">透明素材</button>
+            <button class="ai-suggestion" data-prompt="找一些高雅人士企鹅图片">企鹅素材</button>
+        </div> -->
+        <form id="ai-form" class="ai-composer">
+            <section id="ai-results-section" class="ai-results-section">
+                <div class="ai-results-heading">
+                    <span id="ai-results-count">检索结果</span>
+                    <div class="ai-results-heading-actions">
+                        <button id="ai-show-gallery" class="ai-show-gallery" type="button" disabled>在主图区查看</button>
+                        <button id="ai-results-close" class="ai-results-close" type="button" aria-label="关闭检索结果">×</button>
+                    </div>
+                </div>
+                <div id="ai-results" class="ai-results"></div>
+            </section>
+            <div class="ai-input-shell">
+                <textarea id="ai-input" maxlength="2000" placeholder="描述想找的图片…" aria-label="AI 问题"></textarea>
+                <button id="ai-send" class="ai-send" type="submit" aria-label="发送消息" title="发送消息">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="M12 4 4.5 11.5l1.4 1.4L11 7.8V20h2V7.8l5.1 5.1 1.4-1.4L12 4Z"></path>
+                    </svg>
+                </button>
+            </div>
+        </form>
+    </aside>
+    </div>
+    </div>
+
+    <div id="embedding-index-dialog" class="embedding-index-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="embedding-index-title">
+        <section class="embedding-index-panel">
+            <header class="embedding-index-header">
+                <h2 id="embedding-index-title">图片索引管理</h2>
+                <p id="embedding-index-path"></p>
+                <p id="embedding-index-summary" class="embedding-index-summary"></p>
+            </header>
+            <div id="embedding-index-groups" class="embedding-index-groups"></div>
+            <footer class="embedding-index-footer">
+                <button id="embedding-index-cancel" class="toolbar-btn ghost" type="button">取消</button>
+                <button id="embedding-index-apply" class="toolbar-btn embedding-index-apply" type="button">应用</button>
+            </footer>
+        </section>
+    </div>
+
+    <section id="embedding-index-progress" class="embedding-index-progress" hidden aria-live="polite">
+        <button id="embedding-index-progress-close" class="embedding-index-progress-close" type="button">关闭</button>
+        <span id="embedding-index-progress-title" class="embedding-index-progress-title">图片索引任务已提交</span>
+        <progress id="embedding-index-progress-bar" value="0" max="100"></progress>
+        <span id="embedding-index-progress-file" class="embedding-index-progress-file"></span>
+    </section>
+
+    <script src="./dist/dom.js"></script>
+    <script src="./dist/ai-markdown.js"></script>
+    <script src="./dist/ai-chat.js"></script>
 </body>
-
 </html>
